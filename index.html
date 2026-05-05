@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gas Hub Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f0fdf4; font-family: system-ui, -apple-system, sans-serif; }
+        .green-gradient { background: linear-gradient(135deg, #15803d 0%, #166534 100%); }
+        .animate-pop { animation: pop 0.3s ease-out; }
+        @keyframes pop { 0% { transform: scale(0.95); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        /* Hide scrollbar but keep functionality */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <div class="max-w-md mx-auto px-4 pt-6">
+        <!-- Header & Stock Tracker -->
+        <div class="green-gradient text-white p-6 rounded-3xl shadow-lg mb-6 relative overflow-hidden">
+            <div class="relative z-10">
+                <h1 class="text-2xl font-bold tracking-tight">Gas Hub Essentials</h1>
+                <p class="text-green-100 text-xs mb-4">Ikorodu Service Center</p>
+                
+                <!-- Stock Progress Bar -->
+                <div class="bg-black/20 rounded-full p-1 border border-white/10">
+                    <div class="flex justify-between text-[10px] mb-1 px-2 font-bold">
+                        <span>MAIN SUPPLY TRACKER</span>
+                        <span id="stockPercent">100%</span>
+                    </div>
+                    <div class="w-full bg-gray-700/30 rounded-full h-3 overflow-hidden">
+                        <div id="stockBar" class="bg-green-400 h-full transition-all duration-500" style="width: 100%"></div>
+                    </div>
+                    <div class="flex justify-between text-[9px] mt-1 px-1 opacity-80">
+                        <span>Used: <span id="usedWeight">0</span>kg</span>
+                        <span class="cursor-pointer underline" onclick="resetStock()">Reset Supply (150kg)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Tabs -->
+        <div class="bg-white p-6 rounded-3xl shadow-xl space-y-5">
+            
+            <!-- Rate & Mode Toggle -->
+            <div class="flex items-end gap-3">
+                <div class="flex-1">
+                    <label class="block text-gray-400 text-[10px] font-bold uppercase mb-1">Current Rate (1kg)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-gray-400 font-bold text-sm">₦</span>
+                        <input type="number" id="ratePerKg" value="1500" class="w-full pl-8 pr-2 py-2 bg-gray-50 border border-gray-100 rounded-xl font-bold text-green-800" oninput="calculateWeight()">
+                    </div>
+                </div>
+                <button onclick="openServiceModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl font-bold text-xs flex flex-col items-center shadow-lg active:scale-95 transition-transform">
+                    <i class="fa-solid fa-screwdriver-wrench mb-1"></i>
+                    <span>+ REPAIR/PART</span>
+                </button>
+            </div>
+
+            <hr class="border-gray-50">
+
+            <!-- Refill Calculator -->
+            <div class="bg-green-50 p-4 rounded-2xl border border-green-100">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-green-800 text-xs font-bold uppercase tracking-wide">Gas Refill</h2>
+                    <span class="text-[10px] bg-green-200 text-green-800 px-2 py-0.5 rounded-full font-bold">MODE: MONEY</span>
+                </div>
+                <div class="relative">
+                    <span class="absolute left-4 top-3 text-gray-400 text-xl">₦</span>
+                    <input type="number" id="customerBudget" placeholder="Amount..." class="w-full pl-12 pr-4 py-4 bg-white border border-gray-200 rounded-xl text-3xl font-black text-gray-800" oninput="calculateWeight()">
+                </div>
+                
+                <div id="weightResult" class="mt-4 text-center hidden animate-pop">
+                    <div class="flex justify-center items-baseline gap-1">
+                        <span id="targetWeight" class="text-5xl font-black text-green-700">0.00</span>
+                        <span class="text-xl font-bold text-green-700">kg</span>
+                    </div>
+                    <p id="weightNote" class="text-xs text-green-600 font-medium mt-1"></p>
+                    <button onclick="recordSale('gas')" class="mt-4 w-full bg-green-600 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all">
+                        RECORD GAS SALE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tare Guide & Scale Helper -->
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="toggleElement('tareGuide')" class="bg-gray-100 text-gray-600 p-3 rounded-xl text-[10px] font-bold uppercase flex items-center justify-center">
+                    <i class="fa-solid fa-book-open mr-2"></i> Tare Guide
+                </button>
+                <button onclick="toggleElement('scaleHelper')" class="bg-gray-100 text-gray-600 p-3 rounded-xl text-[10px] font-bold uppercase flex items-center justify-center">
+                    <i class="fa-solid fa-weight-scale mr-2"></i> Scale Math
+                </button>
+            </div>
+
+            <!-- Hidden Tare Guide -->
+            <div id="tareGuide" class="hidden bg-orange-50 border border-orange-100 rounded-2xl p-4 animate-pop">
+                <h3 class="text-orange-800 text-[10px] font-bold mb-2 uppercase">Common Cylinder Tare Weights</h3>
+                <div class="grid grid-cols-2 gap-2 text-[11px] text-orange-900">
+                    <div class="flex justify-between border-b border-orange-200 pb-1"><span>3kg Bottle:</span> <b>~3.2kg</b></div>
+                    <div class="flex justify-between border-b border-orange-200 pb-1"><span>5kg Bottle:</span> <b>~6.5kg</b></div>
+                    <div class="flex justify-between border-b border-orange-200 pb-1"><span>6kg Bottle:</span> <b>~8.2kg</b></div>
+                    <div class="flex justify-between border-b border-orange-200 pb-1"><span>12.5kg Bottle:</span> <b>~13.5kg</b></div>
+                </div>
+            </div>
+
+            <!-- Hidden Scale Helper -->
+            <div id="scaleHelper" class="hidden bg-blue-50 border border-blue-100 rounded-2xl p-4 animate-pop">
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="number" id="tareIn" placeholder="Empty (kg)" class="p-2 rounded-lg text-sm" oninput="doScaleMath()">
+                    <input type="number" id="gasIn" placeholder="Gas (kg)" class="p-2 rounded-lg text-sm" oninput="doScaleMath()">
+                </div>
+                <div class="mt-2 text-center py-2 bg-blue-600 text-white rounded-lg text-lg font-bold">
+                    Target: <span id="scaleSum">0.00</span>kg
+                </div>
+            </div>
+        </div>
+
+        <!-- Sales Summary -->
+        <div class="mt-6 space-y-3">
+            <div class="flex gap-3">
+                <div class="flex-1 bg-white p-4 rounded-2xl shadow-md border-l-4 border-green-500">
+                    <p class="text-[9px] text-gray-400 font-bold uppercase">Cash (Total)</p>
+                    <p class="text-xl font-black text-gray-800">₦<span id="totalCash">0</span></p>
+                </div>
+                <div class="flex-1 bg-white p-4 rounded-2xl shadow-md border-l-4 border-blue-500">
+                    <p class="text-[9px] text-gray-400 font-bold uppercase">Services/Parts</p>
+                    <p class="text-xl font-black text-blue-800">₦<span id="totalService">0</span></p>
+                </div>
+            </div>
+
+            <!-- Transaction History -->
+            <div class="bg-white rounded-3xl shadow-lg overflow-hidden">
+                <div class="p-4 bg-gray-50 border-b flex justify-between items-center">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase">Sales History</h3>
+                    <div class="flex gap-4">
+                        <button onclick="exportToWhatsApp()" class="text-green-600 font-bold text-[10px]"><i class="fa-brands fa-whatsapp text-sm"></i> REPORT</button>
+                        <button onclick="clearHistory()" class="text-red-500 font-bold text-[10px]">CLEAR</button>
+                    </div>
+                </div>
+                <div id="salesList" class="max-h-72 overflow-y-auto p-4 space-y-3 no-scrollbar">
+                    <p id="emptyMsg" class="text-center text-gray-300 py-10 italic text-sm">No sales recorded today.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Service/Repair Modal -->
+    <div id="serviceModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-6 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl animate-pop">
+            <h2 class="text-xl font-bold mb-4 text-blue-800">New Service/Sale</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase">Item Description</label>
+                    <input type="text" id="serviceDesc" placeholder="e.g. Burner Cleaning, Hose" class="w-full p-3 bg-gray-100 rounded-xl focus:bg-white border-2 border-transparent focus:border-blue-500 transition-all">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-gray-400 uppercase">Price (₦)</label>
+                    <input type="number" id="servicePrice" placeholder="0" class="w-full p-3 bg-gray-100 rounded-xl font-bold text-xl">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="closeServiceModal()" class="py-3 bg-gray-100 rounded-xl font-bold text-gray-500">Cancel</button>
+                    <button onclick="recordSale('service')" class="py-3 bg-blue-600 text-white rounded-xl font-bold shadow-lg shadow-blue-200">Save Sale</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const MAIN_SUPPLY_MAX = 150; // Three 50kg cylinders
+        let state = {
+            sales: [],
+            usedGas: 0,
+            rate: 1500
+        };
+
+        // Initialize from local storage
+        window.onload = () => {
+            const saved = localStorage.getItem('mama_gas_state');
+            if (saved) {
+                state = JSON.parse(saved);
+                updateUI();
+            }
+        };
+
+        function saveState() {
+            localStorage.setItem('mama_gas_state', JSON.stringify(state));
+        }
+
+        function calculateWeight() {
+            const rate = parseFloat(document.getElementById('ratePerKg').value);
+            const budget = parseFloat(document.getElementById('customerBudget').value);
+            const resultDiv = document.getElementById('weightResult');
+            
+            state.rate = rate;
+
+            if (rate > 0 && budget > 0) {
+                const weight = budget / rate;
+                document.getElementById('targetWeight').innerText = weight.toFixed(3);
+                document.getElementById('weightNote').innerText = weight < 1 ? `(${Math.round(weight * 1000)} grams)` : '';
+                resultDiv.classList.remove('hidden');
+                
+                // Pre-fill scale helper gas value
+                document.getElementById('gasIn').value = weight.toFixed(3);
+                doScaleMath();
+            } else {
+                resultDiv.classList.add('hidden');
+            }
+        }
+
+        function recordSale(type) {
+            let item = {};
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            if (type === 'gas') {
+                const amount = parseFloat(document.getElementById('customerBudget').value);
+                const weight = parseFloat(document.getElementById('targetWeight').innerText);
+                item = { type: 'gas', amount, weight, desc: 'Gas Refill', time, id: Date.now() };
+                state.usedGas += weight;
+            } else {
+                const amount = parseFloat(document.getElementById('servicePrice').value);
+                const desc = document.getElementById('serviceDesc').value || 'Service/Part';
+                if (!amount) return;
+                item = { type: 'service', amount, weight: 0, desc, time, id: Date.now() };
+                closeServiceModal();
+            }
+
+            state.sales.unshift(item);
+            saveState();
+            updateUI();
+            resetInputs();
+        }
+
+        function updateUI() {
+            const list = document.getElementById('salesList');
+            const emptyMsg = document.getElementById('emptyMsg');
+            
+            // Update Supply Bar
+            const remaining = Math.max(0, MAIN_SUPPLY_MAX - state.usedGas);
+            const percent = (remaining / MAIN_SUPPLY_MAX) * 100;
+            const bar = document.getElementById('stockBar');
+            bar.style.width = percent + '%';
+            bar.className = percent < 20 ? 'bg-red-500 h-full' : 'bg-green-400 h-full';
+            document.getElementById('stockPercent').innerText = Math.round(percent) + '%';
+            document.getElementById('usedWeight').innerText = state.usedGas.toFixed(1);
+
+            // Update Totals
+            const totalCash = state.sales.reduce((s, a) => s + a.amount, 0);
+            const totalService = state.sales.filter(x => x.type === 'service').reduce((s, a) => s + a.amount, 0);
+            document.getElementById('totalCash').innerText = totalCash.toLocaleString();
+            document.getElementById('totalService').innerText = totalService.toLocaleString();
+
+            // Render List
+            list.innerHTML = '';
+            list.appendChild(emptyMsg);
+            if (state.sales.length > 0) {
+                emptyMsg.classList.add('hidden');
+                state.sales.forEach(sale => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center p-3 bg-gray-50 rounded-2xl border border-gray-100 animate-pop';
+                    const icon = sale.type === 'gas' ? 'fa-fire' : 'fa-cog';
+                    const color = sale.type === 'gas' ? 'text-green-600 bg-green-100' : 'text-blue-600 bg-blue-100';
+                    div.innerHTML = `
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 rounded-full ${color} flex items-center justify-center mr-3"><i class="fa-solid ${icon} text-xs"></i></div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-800">${sale.desc}</p>
+                                <p class="text-[9px] text-gray-400">${sale.time} • ${sale.weight > 0 ? sale.weight.toFixed(3)+'kg' : 'Service'}</p>
+                            </div>
+                        </div>
+                        <div class="text-right flex items-center gap-3">
+                            <span class="text-sm font-black text-gray-700">₦${sale.amount.toLocaleString()}</span>
+                            <button onclick="deleteSale(${sale.id})" class="text-gray-300 hover:text-red-500"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            } else {
+                emptyMsg.classList.remove('hidden');
+            }
+        }
+
+        function deleteSale(id) {
+            const sale = state.sales.find(s => s.id === id);
+            if (sale && sale.type === 'gas') state.usedGas -= sale.weight;
+            state.sales = state.sales.filter(s => s.id !== id);
+            saveState();
+            updateUI();
+        }
+
+        function exportToWhatsApp() {
+            if (state.sales.length === 0) return;
+            const totalCash = state.sales.reduce((s, a) => s + a.amount, 0);
+            const totalWeight = state.sales.reduce((s, a) => s + a.weight, 0);
+            const date = new Date().toLocaleDateString();
+
+            let msg = `🔥 *MAMA'S GAS DAILY REPORT*\n📅 ${date}\n\n`;
+            msg += `💰 *Total Revenue:* ₦${totalCash.toLocaleString()}\n`;
+            msg += `⚖️ *Total Gas Sold:* ${totalWeight.toFixed(2)}kg\n`;
+            msg += `📉 *Supply Status:* ${Math.round(((MAIN_SUPPLY_MAX - state.usedGas)/MAIN_SUPPLY_MAX)*100)}% Left\n\n`;
+            msg += `📝 *Top Transactions:*\n`;
+            state.sales.slice(0, 10).forEach(s => {
+                msg += `- ${s.time}: ₦${s.amount} (${s.desc})\n`;
+            });
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+        }
+
+        // UI Helpers
+        function toggleElement(id) { document.getElementById(id).classList.toggle('hidden'); }
+        function openServiceModal() { document.getElementById('serviceModal').classList.remove('hidden'); }
+        function closeServiceModal() { document.getElementById('serviceModal').classList.add('hidden'); }
+        function resetInputs() {
+            document.getElementById('customerBudget').value = '';
+            document.getElementById('weightResult').classList.add('hidden');
+            document.getElementById('servicePrice').value = '';
+            document.getElementById('serviceDesc').value = '';
+        }
+        function resetStock() {
+            if(confirm("Refilled cylinders? This resets tracking to 150kg.")) {
+                state.usedGas = 0; saveState(); updateUI();
+            }
+        }
+        function clearHistory() {
+            if(confirm("Clear today's sales list? Supply tracker will remain.")) {
+                state.sales = []; saveState(); updateUI();
+            }
+        }
+        function doScaleMath() {
+            const t = parseFloat(document.getElementById('tareIn').value) || 0;
+            const g = parseFloat(document.getElementById('gasIn').value) || 0;
+            document.getElementById('scaleSum').innerText = (t + g).toFixed(2);
+        }
+    </script>
+</body>
+</html>
